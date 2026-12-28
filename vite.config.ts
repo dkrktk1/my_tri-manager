@@ -33,8 +33,32 @@ export default defineConfig(({mode}) => {
           scope: base,
           icons: [
             {
+              src: 'pwa-48x48.png',
+              sizes: '48x48',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: 'pwa-96x96.png',
+              sizes: '96x96',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: 'pwa-128x128.png',
+              sizes: '128x128',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
               src: 'pwa-192x192.png',
               sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: 'pwa-256x256.png',
+              sizes: '256x256',
               type: 'image/png',
               purpose: 'any',
             },
@@ -49,12 +73,6 @@ export default defineConfig(({mode}) => {
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
-            },
-            {
-              src: 'icon.svg',
-              sizes: 'any',
-              type: 'image/svg+xml',
-              purpose: 'any',
             },
           ],
         },
