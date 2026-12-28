@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { 
   Waves, 
   Bike, 
@@ -17,7 +17,6 @@ import {
   Heart, 
   Target, 
   Utensils,
-  Clock,
   Info,
   Save,
   Edit2,
@@ -34,18 +33,62 @@ import {
   Moon,
   Settings,
   ArrowRight,
-  Download
+  Download,
+  Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DailyTraining, BodyMetrics, SportType } from './types';
-import { PaceCalculator } from './components/PaceCalculator';
-import { PaceConversionCards } from './components/PaceConversionCards';
-import { RocketFuelCalculator } from './components/RocketFuelCalculator';
-import { NutritionPlannerSection } from './components/NutritionPlannerSection';
-import { BackupRestoreModal } from './components/BackupRestoreModal';
+import { BodyMetrics, SportType } from './types';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallBanner, PWAInstallModal } from './components/PWAInstallBanner';
+import {
+  RaceDDayCard,
+  RaceGoal,
+  getDaysUntilRace,
+  formatDDayBadge,
+} from './components/RaceDDayBanner';
+import {
+  MileageTrackerSection,
+  DailyWorkoutLog,
+  WeeklyWorkoutLogs,
+} from './components/MileageTrackerSection';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { useTheme } from './hooks/useTheme';
 import { SchedulePresetId, getPresetById } from './utils/nutritionCalculator';
+
+const PaceCalculator = lazy(() =>
+  import('./components/PaceCalculator').then((m) => ({ default: m.PaceCalculator }))
+);
+const PaceConversionCards = lazy(() =>
+  import('./components/PaceConversionCards').then((m) => ({
+    default: m.PaceConversionCards,
+  }))
+);
+const RocketFuelCalculator = lazy(() =>
+  import('./components/RocketFuelCalculator').then((m) => ({
+    default: m.RocketFuelCalculator,
+  }))
+);
+const NutritionPlannerSection = lazy(() =>
+  import('./components/NutritionPlannerSection').then((m) => ({
+    default: m.NutritionPlannerSection,
+  }))
+);
+const SupplementsGuideSection = lazy(() =>
+  import('./components/SupplementsGuideSection').then((m) => ({
+    default: m.SupplementsGuideSection,
+  }))
+);
+const BackupRestoreModal = lazy(() =>
+  import('./components/BackupRestoreModal').then((m) => ({
+    default: m.BackupRestoreModal,
+  }))
+);
+
+const TabFallback = () => (
+  <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center text-xs font-semibold text-slate-400">
+    화면을 불러오는 중...
+  </div>
+);
 
 type TimeRecord = { h: number; m: number; s: number };
 
@@ -163,7 +206,7 @@ const TreadmillDetailContent = () => {
               1
             </span>
             <div className="min-w-0 flex-1">
-              <div className="font-bold text-slate-900 break-keep">1km 달리기 8회, 60초 휴식_총 6km</div>
+              <div className="font-bold text-slate-900 break-keep">1km 달리기 8회, 60초 휴식_총 8km</div>
             </div>
           </div>
 
@@ -558,7 +601,44 @@ function getMatchedPresetId(
   if (hasRunOrCardio && hasStrength) return 'weekday-run-weight';
   if (hasSwim) return 'weekday-swim-only';
   if (hasRunOrCardio) return 'weekday-run-only';
+  if (hasStrength) return 'weekday-weight-only';
   return 'full-rest';
+}
+
+function getCurrentWeekKey(): string {
+  const now = new Date();
+  const date = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function estimateDefaultDistances(blockIds: string[]): {
+  swimKm: number;
+  cycleKm: number;
+  runKm: number;
+} {
+  let swimKm = 0;
+  let cycleKm = 0;
+  let runKm = 0;
+  for (const id of blockIds) {
+    if (id === 'swim-50m') swimKm += 2;
+    else if (id === 'swim-2h') swimKm += 4;
+    else if (id === 'swim-pool' || id === 'swim-ow') swimKm += 2;
+    else if (id === 'run-zone2') runKm += 10;
+    else if (id === 'run-lsd-20k') runKm += 20;
+    else if (id === 'run-lsd') runKm += 15;
+    else if (id === 'run-treadmill' || id === 'run-hill') runKm += 8;
+    else if (id === 'cycle-indoor') cycleKm += 30;
+    else if (id === 'cycle-lsd' || id === 'cycle-outdoor') cycleKm += 60;
+    else if (id === 'brick') {
+      cycleKm += 40;
+      runKm += 5;
+    }
+  }
+  return { swimKm, cycleKm, runKm };
 }
 
 const NUTRITION_GUIDE = {
@@ -690,19 +770,135 @@ export default function App() {
   const [isEditingMetrics, setIsEditingMetrics] = useState(false);
   const [isMobileSummaryOpen, setIsMobileSummaryOpen] = useState(false);
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const pwaInstall = usePWAInstall();
+  const { isDark, toggleTheme } = useTheme();
   const [pendingPresetId, setPendingPresetId] = useState<SchedulePresetId | null>(null);
   const [pendingDiyWaterVolume, setPendingDiyWaterVolume] = useState<number | null>(null);
-  const [expandedDays, setExpandedDays] = useState<string[]>(() => {
-    const days = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-    return [days[new Date().getDay()]];
-  });
-  const [expandedSupplements, setExpandedSupplements] = useState<string[]>(['perf', 'strength', 'recovery', 'form', 'stack']);
+  const todayName = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'][new Date().getDay()];
+  const [expandedDays, setExpandedDays] = useState<string[]>([todayName]);
   const [nutritionSubCategory, setNutritionSubCategory] = useState<'diy' | 'guide'>('diy');
   const [expandedTrainingCategories, setExpandedTrainingCategories] = useState<SportType[]>([]);
   const [activeMainTab, setActiveMainTab] = useState<'schedule' | 'training' | 'nutrition' | 'supplements' | 'pace'>('schedule');
   const [nutritionTab, setNutritionTab] = useState<'olympic' | 'half'>('olympic');
   const [expandedNutritionSections, setExpandedNutritionSections] = useState<string[]>(['planner']);
+
+  // Target Race D-Day state
+  const [raceGoal, setRaceGoal] = useState<RaceGoal>(() => {
+    try {
+      const saved = localStorage.getItem('tri-race-dday-v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            name: typeof parsed.name === 'string' ? parsed.name : '',
+            date: typeof parsed.date === 'string' ? parsed.date : '',
+          };
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return { name: '', date: '' };
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tri-race-dday-v1', JSON.stringify(raceGoal));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [raceGoal]);
+
+  const raceDaysLeft = getDaysUntilRace(raceGoal.date);
+  const raceDDayLabel = formatDDayBadge(raceDaysLeft);
+  const isTaperingMode =
+    raceDaysLeft !== null && raceDaysLeft >= 0 && raceDaysLeft <= 14;
+
+  // Weekly workout completion & distance logs (auto-resets each ISO week)
+  const [weeklyLogs, setWeeklyLogs] = useState<WeeklyWorkoutLogs>(() => {
+    const currentWeek = getCurrentWeekKey();
+    try {
+      const saved = localStorage.getItem('tri-weekly-logs-v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.weekKey === currentWeek && parsed.logs) {
+          return parsed.logs as WeeklyWorkoutLogs;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'tri-weekly-logs-v1',
+        JSON.stringify({ weekKey: getCurrentWeekKey(), logs: weeklyLogs })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [weeklyLogs]);
+
+  const toggleDayCompleted = (day: string, blockIds: string[]) => {
+    setWeeklyLogs((prev) => {
+      const existing: DailyWorkoutLog = prev[day] || {
+        completed: false,
+        swimKm: 0,
+        cycleKm: 0,
+        runKm: 0,
+      };
+      const nextCompleted = !existing.completed;
+      const hasDistances =
+        existing.swimKm > 0 || existing.cycleKm > 0 || existing.runKm > 0;
+      const defaults =
+        nextCompleted && !hasDistances
+          ? estimateDefaultDistances(blockIds)
+          : {
+              swimKm: existing.swimKm,
+              cycleKm: existing.cycleKm,
+              runKm: existing.runKm,
+            };
+      return {
+        ...prev,
+        [day]: {
+          completed: nextCompleted,
+          ...defaults,
+        },
+      };
+    });
+  };
+
+  const updateDayDistance = (
+    day: string,
+    field: 'swimKm' | 'cycleKm' | 'runKm',
+    rawValue: string
+  ) => {
+    const parsed = parseFloat(rawValue);
+    const val = Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * 10) / 10) : 0;
+    setWeeklyLogs((prev) => {
+      const existing: DailyWorkoutLog = prev[day] || {
+        completed: false,
+        swimKm: 0,
+        cycleKm: 0,
+        runKm: 0,
+      };
+      return {
+        ...prev,
+        [day]: {
+          ...existing,
+          [field]: val,
+        },
+      };
+    });
+  };
+
+  const handleResetWeekLogs = () => {
+    setWeeklyLogs({});
+  };
 
   const toggleNutritionSection = (sectionId: 'bodyGoal' | 'planner' | 'guide') => {
     setExpandedNutritionSections((prev) =>
@@ -831,7 +1027,12 @@ export default function App() {
   }, [targetTimes]);
 
   const handleTimeChange = (segment: 'swim'|'t1'|'cycle'|'t2'|'run', field: 'h'|'m'|'s', value: string) => {
-    const num = parseInt(value) || 0;
+    const raw = parseInt(value, 10);
+    const num = Number.isFinite(raw)
+      ? field === 'h'
+        ? Math.max(0, Math.min(24, raw))
+        : Math.max(0, Math.min(59, raw))
+      : 0;
     setTargetTimes(prev => ({
       ...prev,
       [courseType]: {
@@ -857,18 +1058,18 @@ export default function App() {
     const distance = distances[course][segment];
 
     if (segment === 'swim') {
-      const secondsPer100m = totalSeconds / (distance * 10);
+      const secondsPer100m = Math.round(totalSeconds / (distance * 10));
       const m = Math.floor(secondsPer100m / 60);
-      const s = Math.floor(secondsPer100m % 60);
+      const s = secondsPer100m % 60;
       return `${m}:${s.toString().padStart(2, '0')}/100m`;
     } else if (segment === 'cycle') {
       const hours = totalSeconds / 3600;
       const kmh = distance / hours;
       return `${kmh.toFixed(1)}km/h`;
     } else if (segment === 'run') {
-      const secondsPerKm = totalSeconds / distance;
+      const secondsPerKm = Math.round(totalSeconds / distance);
       const m = Math.floor(secondsPerKm / 60);
-      const s = Math.floor(secondsPerKm % 60);
+      const s = secondsPerKm % 60;
       return `${m}:${s.toString().padStart(2, '0')}/km`;
     }
     return '-';
@@ -882,16 +1083,13 @@ export default function App() {
   };
 
   const handleMetricChange = (key: keyof BodyMetrics, value: string) => {
-    const num = parseFloat(value) || 0;
+    const parsed = parseFloat(value);
+    const num = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
     setMetrics(prev => ({ ...prev, [key]: num }));
   };
 
   const toggleDay = (day: string) => {
     setExpandedDays(prev => prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]);
-  };
-
-  const toggleSupplement = (section: string) => {
-    setExpandedSupplements(prev => prev.includes(section) ? prev.filter(s => s !== section) : [...prev, section]);
   };
 
   return (
@@ -907,15 +1105,27 @@ export default function App() {
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
                   <span className="whitespace-nowrap">철인3종 매니저</span>
-                  <span className="hidden sm:inline-block text-[10px] bg-indigo-50 text-indigo-600 border border-indigo-200 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
-                    Triathlon Performance Dashboard
-                  </span>
+                  {raceDDayLabel ? (
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-black whitespace-nowrap ${
+                        isTaperingMode
+                          ? 'bg-orange-500 text-white shadow-2xs'
+                          : 'bg-indigo-100 text-indigo-700'
+                      }`}
+                    >
+                      {raceDDayLabel}
+                    </span>
+                  ) : (
+                    <span className="hidden sm:inline-block text-[10px] bg-indigo-50 text-indigo-600 border border-indigo-200 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
+                      Triathlon Performance Dashboard
+                    </span>
+                  )}
                 </h1>
                 <p className="text-xs text-slate-500 hidden sm:block">체계적인 훈련 스케줄 · 맞춤 뉴트리션 · 페이스 및 음료 계산기</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               {/* Quick Summary Bar on Desktop */}
               <div className="hidden md:flex items-center gap-3 text-xs">
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl whitespace-nowrap">
@@ -933,21 +1143,36 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Conditional PWA Install Button (only when beforeinstallprompt is available & not installed) */}
-              {pwaInstall.isInstallable && (
+              {/* PWA Install Button (visible whenever not yet running as installed standalone app) */}
+              {!pwaInstall.isInstalled && (
                 <button
                   type="button"
                   onClick={() => {
-                    void pwaInstall.install();
+                    if (pwaInstall.isInstallable) {
+                      void pwaInstall.install();
+                    } else {
+                      setIsInstallGuideOpen(true);
+                    }
                   }}
                   aria-label="앱 설치하기"
                   title="앱으로 설치하기"
                   className="px-2.5 py-2 sm:px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"
                 >
                   <Download size={15} className="shrink-0" />
-                  <span>앱 설치하기</span>
+                  <span>앱 설치</span>
                 </button>
               )}
+
+              {/* Dark / Light Mode Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}
+                title={isDark ? '라이트 모드' : '다크 모드'}
+                className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200 hover:border-indigo-200 transition-colors flex items-center justify-center"
+              >
+                {isDark ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} />}
+              </button>
 
               {/* JSON Backup & Restore Settings Button */}
               <button
@@ -974,6 +1199,14 @@ export default function App() {
             {/* Mobile Compact 1-Line Summary Bar (visible below lg) */}
             <div className="lg:hidden bg-white rounded-2xl border border-slate-200/80 shadow-xs px-3.5 py-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-slate-700 overflow-x-auto no-scrollbar whitespace-nowrap min-w-0">
+                {raceDDayLabel && (
+                  <>
+                    <span className={`px-1.5 py-0.5 rounded font-black text-[10px] ${isTaperingMode ? 'bg-orange-500 text-white' : 'bg-indigo-100 text-indigo-700'}`}>
+                      {raceDDayLabel}
+                    </span>
+                    <span className="text-slate-300">·</span>
+                  </>
+                )}
                 <span className="text-indigo-700 font-extrabold">목표 {formatTime(getTotalSeconds())}</span>
                 <span className="text-slate-300">·</span>
                 <span>VO2 {metrics.vo2Max}</span>
@@ -994,6 +1227,8 @@ export default function App() {
             </div>
 
             <div className={`${isMobileSummaryOpen ? 'block' : 'hidden'} lg:block space-y-6`}>
+            {/* Race D-Day & Tapering Mode Card */}
+            <RaceDDayCard raceGoal={raceGoal} onChangeRaceGoal={setRaceGoal} />
             {/* Target Record Section */}
             <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs">
               <div className="flex justify-between items-center mb-3">
@@ -1131,49 +1366,11 @@ export default function App() {
               </div>
             </section>
 
-            {/* Mileage Summary */}
-            <section className="space-y-3">
-              <h2 className="text-sm font-bold px-1 flex items-center gap-2 text-slate-800">
-                <Target size={16} className="text-indigo-500" />
-                훈련 마일리지 타겟
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-4 rounded-2xl border border-blue-100 shadow-2xs">
-                  <h3 className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest mb-3 flex items-center gap-1"><Calendar size={12}/> 주간 목표 (7~9h)</h3>
-                  <ul className="space-y-2">
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-blue-600 font-medium"><Waves size={14}/> 수영</span>
-                      <span className="font-bold text-slate-800">4~6km</span>
-                    </li>
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-green-600 font-medium"><Bike size={14}/> 사이클</span>
-                      <span className="font-bold text-slate-800">80~120km</span>
-                    </li>
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-red-600 font-medium"><Footprints size={14}/> 달리기</span>
-                      <span className="font-bold text-slate-800">30~45km</span>
-                    </li>
-                  </ul>
-                </div>
-                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 p-4 rounded-2xl border border-emerald-100 shadow-2xs">
-                  <h3 className="text-[10px] font-bold text-teal-600 uppercase tracking-widest mb-3 flex items-center gap-1"><ListChecks size={12}/> 월간 목표</h3>
-                  <ul className="space-y-2">
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-blue-600 font-medium"><Waves size={14}/> 수영</span>
-                      <span className="font-bold text-slate-800">16~24km</span>
-                    </li>
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-green-600 font-medium"><Bike size={14}/> 사이클</span>
-                      <span className="font-bold text-slate-800">320~480km</span>
-                    </li>
-                    <li className="flex justify-between items-center text-xs">
-                      <span className="flex items-center gap-2 text-red-600 font-medium"><Footprints size={14}/> 달리기</span>
-                      <span className="font-bold text-slate-800">120~180km</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </section>
+            {/* Mileage Summary (Live Weekly Progress + Monthly Target) */}
+            <MileageTrackerSection
+              logs={weeklyLogs}
+              onResetWeekLogs={handleResetWeekLogs}
+            />
             </div>
           </aside>
 
@@ -1319,9 +1516,12 @@ export default function App() {
                   const pmItems = daySchedule.pm.map(id => WORKOUT_BLOCKS.find(b => b.id === id)).filter(Boolean) as typeof WORKOUT_BLOCKS;
                   const hasNone = amItems.length === 0 && pmItems.length === 0;
                   const items = hasNone ? [WORKOUT_BLOCKS.find(b => b.id === 'rest-day')!] : [...amItems, ...pmItems];
+                  const allBlockIds = [...daySchedule.am, ...daySchedule.pm];
                   
                   const primaryTheme = SPORT_THEME_CLASSES[items[0]?.type || 'rest'];
                   const isExpanded = expandedDays.includes(day);
+                  const isToday = day === todayName;
+                  const dayLog = weeklyLogs[day] || { completed: false, swimKm: 0, cycleKm: 0, runKm: 0 };
                   const matchedPresetId = getMatchedPresetId(day, daySchedule.am, daySchedule.pm);
                   const matchedPreset = getPresetById(matchedPresetId);
                   
@@ -1329,40 +1529,73 @@ export default function App() {
                     <div 
                       key={day}
                       className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden relative ${
-                        isExpanded ? 'border-slate-300 shadow-md' : 'border-slate-100 shadow-sm'
+                        isToday
+                          ? 'border-indigo-400 ring-2 ring-indigo-500/20 shadow-md'
+                          : isExpanded
+                          ? 'border-slate-300 shadow-md'
+                          : 'border-slate-100 shadow-sm'
                       }`}
                     >
-                      <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${primaryTheme.bar}`}></div>
-                      <button 
-                        type="button"
-                        onClick={() => toggleDay(day)}
-                        className="w-full p-4 pl-5 flex items-center justify-between text-left gap-3"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div className="flex items-center gap-1 shrink-0">
-                            {items.map((item, idx) => {
-                              const iconTheme = SPORT_THEME_CLASSES[item.type];
-                              return (
-                                <div key={idx} className={`w-8 h-8 rounded-lg flex items-center justify-center ${iconTheme.iconBox} shadow-sm`}>
-                                  <SportIcon type={item.type} size={16} />
-                                </div>
-                              );
-                            })}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter whitespace-nowrap">{day}</span>
-                              <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded whitespace-nowrap">
-                                {matchedPreset.shortLabel}
-                              </span>
+                      <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${dayLog.completed ? 'bg-emerald-500' : primaryTheme.bar}`}></div>
+                      <div className="p-4 pl-5 flex items-center justify-between gap-2.5">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={dayLog.completed}
+                          aria-label={`${day} 훈련 완료 체크`}
+                          onClick={() => toggleDayCompleted(day, allBlockIds)}
+                          className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-all ${
+                            dayLog.completed
+                              ? 'bg-emerald-500 border-emerald-500 text-white shadow-2xs'
+                              : 'bg-white border-slate-300 hover:border-indigo-400 text-transparent'
+                          }`}
+                        >
+                          <Check size={15} strokeWidth={3} />
+                        </button>
+
+                        <button 
+                          type="button"
+                          onClick={() => toggleDay(day)}
+                          className="flex-1 flex items-center justify-between text-left gap-3 min-w-0"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-1 shrink-0">
+                              {items.map((item, idx) => {
+                                const iconTheme = SPORT_THEME_CLASSES[item.type];
+                                return (
+                                  <div key={idx} className={`w-8 h-8 rounded-lg flex items-center justify-center ${iconTheme.iconBox} shadow-sm`}>
+                                    <SportIcon type={item.type} size={16} />
+                                  </div>
+                                );
+                              })}
                             </div>
-                            <h3 className="font-bold text-sm leading-tight text-slate-800 mt-0.5">
-                              {hasNone ? 'REST' : items.map(i => i.title).join(' + ')}
-                            </h3>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className={`text-[10px] font-bold uppercase tracking-tighter whitespace-nowrap ${isToday ? 'text-indigo-600' : 'text-slate-400'}`}>
+                                  {day}
+                                </span>
+                                {isToday && (
+                                  <span className="text-[10px] font-black bg-indigo-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">
+                                    오늘
+                                  </span>
+                                )}
+                                <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                  {matchedPreset.shortLabel}
+                                </span>
+                                {dayLog.completed && (
+                                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                    완료
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className={`font-bold text-sm leading-tight mt-0.5 ${dayLog.completed ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
+                                {hasNone ? 'REST' : items.map(i => i.title).join(' + ')}
+                              </h3>
+                            </div>
                           </div>
-                        </div>
-                        {isExpanded ? <ChevronUp size={18} className="text-slate-400 shrink-0" /> : <ChevronDown size={18} className="text-slate-400 shrink-0" />}
-                      </button>
+                          {isExpanded ? <ChevronUp size={18} className="text-slate-400 shrink-0" /> : <ChevronDown size={18} className="text-slate-400 shrink-0" />}
+                        </button>
+                      </div>
 
                       {/* Matched Nutrition Preset Quick Jump Strip */}
                       <div className="px-4 pl-5 pb-3 -mt-1 flex items-center justify-between gap-2">
@@ -1387,6 +1620,61 @@ export default function App() {
                             exit={{ height: 0, opacity: 0 }}
                             className="px-4 pl-5 pb-4 border-t border-slate-50"
                           >
+                           {/* Actual Distance Logging Bar (syncs live with Weekly Mileage Progress) */}
+                           <div className="mt-3 p-3 rounded-xl bg-slate-50/90 border border-slate-100 space-y-2">
+                             <div className="flex items-center justify-between gap-2">
+                               <span className="text-[11px] font-extrabold text-slate-700">
+                                 이번 주 실제 운동 기록 (km)
+                               </span>
+                               <span className="text-[10px] text-slate-400">
+                                 입력 시 주간 마일리지 자동 집계
+                               </span>
+                             </div>
+                             <div className="grid grid-cols-3 gap-2">
+                               <label className="flex items-center justify-between gap-1 bg-white border border-blue-100 rounded-lg px-2 py-1.5 text-[11px]">
+                                 <span className="font-bold text-blue-600 shrink-0">수영</span>
+                                 <input
+                                   type="number"
+                                   min="0"
+                                   step="0.1"
+                                   inputMode="decimal"
+                                   aria-label={`${day} 수영 거리(km)`}
+                                   value={dayLog.swimKm || ''}
+                                   placeholder="0"
+                                   onChange={(e) => updateDayDistance(day, 'swimKm', e.target.value)}
+                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                 />
+                               </label>
+                               <label className="flex items-center justify-between gap-1 bg-white border border-green-100 rounded-lg px-2 py-1.5 text-[11px]">
+                                 <span className="font-bold text-green-600 shrink-0">사이클</span>
+                                 <input
+                                   type="number"
+                                   min="0"
+                                   step="0.5"
+                                   inputMode="decimal"
+                                   aria-label={`${day} 사이클 거리(km)`}
+                                   value={dayLog.cycleKm || ''}
+                                   placeholder="0"
+                                   onChange={(e) => updateDayDistance(day, 'cycleKm', e.target.value)}
+                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                 />
+                               </label>
+                               <label className="flex items-center justify-between gap-1 bg-white border border-red-100 rounded-lg px-2 py-1.5 text-[11px]">
+                                 <span className="font-bold text-red-600 shrink-0">러닝</span>
+                                 <input
+                                   type="number"
+                                   min="0"
+                                   step="0.5"
+                                   inputMode="decimal"
+                                   aria-label={`${day} 달리기 거리(km)`}
+                                   value={dayLog.runKm || ''}
+                                   placeholder="0"
+                                   onChange={(e) => updateDayDistance(day, 'runKm', e.target.value)}
+                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                 />
+                               </label>
+                             </div>
+                           </div>
                            {amItems.length > 0 && (
                             <div className="pt-4">
                               <div className="font-bold text-xs text-slate-700 mb-3 flex items-center gap-1.5 pb-2 border-b border-slate-100">
@@ -1650,14 +1938,16 @@ export default function App() {
         ) : activeMainTab === 'nutrition' ? (
           <div className="space-y-4">
             {/* Unified Body Goal Calculator & Daily Timing Macro Planner */}
-            <NutritionPlannerSection
-              isBodyGoalOpen={expandedNutritionSections.includes('bodyGoal')}
-              onToggleBodyGoal={() => toggleNutritionSection('bodyGoal')}
-              isMealPlannerOpen={expandedNutritionSections.includes('planner')}
-              onToggleMealPlanner={() => toggleNutritionSection('planner')}
-              pendingPresetId={pendingPresetId}
-              onConsumePendingPreset={handleConsumePendingPreset}
-            />
+            <Suspense fallback={<TabFallback />}>
+              <NutritionPlannerSection
+                isBodyGoalOpen={expandedNutritionSections.includes('bodyGoal')}
+                onToggleBodyGoal={() => toggleNutritionSection('bodyGoal')}
+                isMealPlannerOpen={expandedNutritionSections.includes('planner')}
+                onToggleMealPlanner={() => toggleNutritionSection('planner')}
+                pendingPresetId={pendingPresetId}
+                onConsumePendingPreset={handleConsumePendingPreset}
+              />
+            </Suspense>
 
             {/* Nutrition Guide Accordion */}
             <section className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -1835,336 +2125,29 @@ export default function App() {
                   <Zap size={16} className="text-indigo-600" />
                   DIY 에너지 및 전해질 음료 제조법
                 </h3>
-                <RocketFuelCalculator
-                  pendingWaterVolume={pendingDiyWaterVolume}
-                  onConsumePendingWaterVolume={handleConsumePendingDiyWaterVolume}
-                />
+                <Suspense fallback={<TabFallback />}>
+                  <RocketFuelCalculator
+                    pendingWaterVolume={pendingDiyWaterVolume}
+                    onConsumePendingWaterVolume={handleConsumePendingDiyWaterVolume}
+                  />
+                </Suspense>
               </div>
             )}
             
             {/* Category 2: 영양 & 보충제 가이드 */}
             {nutritionSubCategory === 'guide' && (
-              <div className="space-y-3">
-                <h3 className="text-sm font-extrabold text-slate-800 px-1 flex items-center gap-2 pt-2">
-                  <Pill size={16} className="text-purple-600" />
-                  영양 & 보충제 가이드
-                </h3>
-
-                <div className="space-y-3">
-                  {/* 1. 퍼포먼스 향상 및 피로 지연 */}
-                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                    <button 
-                      onClick={() => toggleSupplement('perf')}
-                      className="w-full p-5 flex items-center justify-between text-left focus:outline-none hover:bg-slate-50 transition-colors"
-                    >
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800">
-                        <Zap size={16} className="text-amber-500" />
-                        1. 퍼포먼스 향상 및 피로 지연 (운동 전/중)
-                      </h3>
-                      {expandedSupplements.includes('perf') ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
-                    </button>
-                    
-                    <AnimatePresence>
-                      {expandedSupplements.includes('perf') && (
-                        <motion.div 
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-5 space-y-4 border-t border-slate-50 pt-4">
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-2">① 베타알라닌 (Beta-Alanine)</h4>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 근육 내 젖산 생성을 지연시켜 피로를 늦춥니다. 사이클에서 목표 파워(FTP)를 더 오래 유지하게 돕고, 고강도 웨이트 시 반복 횟수를 늘려줍니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량:</span> 하루 3~5g</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 매일 식후 꾸준히 섭취 (운동 직전에 먹어도 되나, 체내에 누적되어야 효과가 발휘됨)</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 물이나 음료에 타서 섭취. 한 번에 많이 먹으면 피부가 따끔거리는 '감각 이상'이 올 수 있으므로, 하루 2~3회로 나누어 드시는 것을 추천합니다.</li>
-                              </ul>
-                            </div>
-                            
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-2">② L-아르기닌 (L-Arginine) 또는 시트룰린 (Citrulline)</h4>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 혈관을 확장해 근육으로 가는 산소와 영양소 공급을 원활하게 합니다. 웨이트 시 강한 펌핑감을 주고, 장거리 러닝이나 라이딩 시 산소 전달력을 높여줍니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량:</span> 아르기닌 3~5g 또는 시트룰린 3~8g</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 운동 30분~1시간 전</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 공복에 물과 함께 섭취해야 흡수율이 가장 좋습니다.</li>
-                              </ul>
-                            </div>
-
-                            <div className="bg-amber-50/50 rounded-xl p-4 border border-amber-100">
-                              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-slate-900">⑥ 고클린 카페인 에너지 샷 (230mg)</h4>
-                                <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md whitespace-nowrap">후반부 부스터</span>
-                              </div>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">주의사항:</span> 1포당 고함량 카페인(230mg)이므로 레이스 초반 섭취를 금지합니다(심박 과상승·위장 부담 주의).</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 마라톤 풀코스 25~30km 구간 또는 하프 코스(70.3) 달리기 후반부 집중력·피로 한계 돌파 시 활용</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 한 번에 다 마시지 말고 2~3회로 나누어 물과 함께 분할 섭취합니다.</li>
-                              </ul>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* 2. 근력 증가 및 파워 향상 */}
-                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                    <button 
-                      onClick={() => toggleSupplement('strength')}
-                      className="w-full p-5 flex items-center justify-between text-left focus:outline-none hover:bg-slate-50 transition-colors"
-                    >
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800">
-                        <Dumbbell size={16} className="text-blue-500" />
-                        2. 근력 증가 및 파워 향상 (운동 전/후)
-                      </h3>
-                      {expandedSupplements.includes('strength') ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
-                    </button>
-                    
-                    <AnimatePresence>
-                      {expandedSupplements.includes('strength') && (
-                        <motion.div 
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-5 space-y-4 border-t border-slate-50 pt-4">
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-2">③ 크레아틴 모노하이드레이트 (Creatine Monohydrate)</h4>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 근육 내 에너지(ATP) 생성을 돕습니다. 웨이트 트레이닝 시 폭발적인 힘을 내게 하고, 사이클의 단거리 스프린트나 강한 업힐에서 유용합니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량:</span> 하루 3~5g</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 매일 같은 시간 (운동 후 섭취가 약간 더 효율적이라는 연구가 많음)</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 단백질이나 탄수화물 음료와 함께 먹을 때 인슐린 분비로 인해 근육 내 흡수율이 극대화됩니다.</li>
-                              </ul>
-                              <div className="mt-3 p-3 bg-rose-50 border border-rose-100 rounded-lg text-xs text-rose-700 flex items-start gap-2">
-                                <Info size={14} className="shrink-0 mt-0.5" />
-                                <p><strong>주의사항:</strong> 수분을 근육에 머금게 하는 성질이 있어 체중이 1~2kg 정도 늘어날 수 있습니다. 장거리 러닝 시 체중 증가가 부담스럽다면, 비시즌 근력 강화 기간에 집중적으로 활용하는 전략도 좋습니다.</p>
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* 3. 근손실 방지 및 빠른 회복 */}
-                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                    <button 
-                      onClick={() => toggleSupplement('recovery')}
-                      className="w-full p-5 flex items-center justify-between text-left focus:outline-none hover:bg-slate-50 transition-colors"
-                    >
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800">
-                        <Heart size={16} className="text-rose-500" />
-                        3. 근손실 방지 및 빠른 회복 (운동 중/후)
-                      </h3>
-                      {expandedSupplements.includes('recovery') ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
-                    </button>
-                    
-                    <AnimatePresence>
-                      {expandedSupplements.includes('recovery') && (
-                        <motion.div 
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-5 space-y-4 border-t border-slate-50 pt-4">
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-2">④ BCAA 또는 EAA (필수 아미노산)</h4>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 하프 코스 훈련처럼 장시간 달리고 페달을 밟을 때 근육이 분해되어 에너지로 쓰이는 것(근손실)을 막아줍니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량:</span> 1회 5~10g</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 운동 중, 또는 운동 직전/직후</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 사이클 물통에 맹물 대신 타서 주행 중 틈틈이 마시면 갈증 해소와 근육 보호를 동시에 할 수 있습니다.</li>
-                              </ul>
-                            </div>
-                            
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-2">⑤ 유청 단백질 (Whey Protein - WPI/WPC)</h4>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 웨이트 트레이닝이나 강도 높은 인터벌 훈련 후 찢어진 근섬유를 빠르게 회복시키고 성장시킵니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량:</span> 1회 20~30g (순수 단백질량 기준)</li>
-                                <li><span className="font-bold text-slate-700">섭취 타이밍:</span> 운동 종료 후 30분 이내</li>
-                                <li><span className="font-bold text-slate-700">섭취 방법:</span> 물이나 우유에 타서 섭취. 유당불내증(우유 소화 불량)이 없다면 가성비가 좋은 WPC를, 소화가 잘 안 된다면 유당을 제거한 WPI 제품을 선택하시면 됩니다.</li>
-                              </ul>
-                            </div>
-
-                            <div className="bg-emerald-50/40 rounded-xl p-4 border border-emerald-100">
-                              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-slate-900">⑦ 완두콩(Pea) 프로틴</h4>
-                                <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md whitespace-nowrap">식물성 · 철분 8mg</span>
-                              </div>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">특징 및 효과:</span> 저알레르기·유당 프리로 소화가 편안하며, 1스쿱당 철분 8mg이 풍부해 장거리 러너의 철분 부족(스포츠 빈혈) 방어에 유리합니다.</li>
-                                <li><span className="font-bold text-slate-700">아미노산 보완:</span> 메티오닌·류신(2.5g 이상) 충족을 위해 1.3~1.5스쿱을 섭취하거나 곡류·달걀·유청 단백질과 병용하세요.</li>
-                                <li><span className="font-bold text-slate-700">흡수 팁:</span> 철분 흡수율을 높이기 위해 비타민 C가 풍부한 과일과 함께 섭취하고, 커피·녹차(탄닌)와의 동시 섭취는 피합니다.</li>
-                              </ul>
-                            </div>
-
-                            <div className="bg-indigo-50/40 rounded-xl p-4 border border-indigo-100">
-                              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-slate-900">⑧ 알비온 글리시네이트 마그네슘</h4>
-                                <span className="text-[10px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md whitespace-nowrap">취침 전 200mg</span>
-                              </div>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">특징 및 효과:</span> 킬레이트 형태(TRAACS)로 생체이용률·흡수율이 높고 산화마그네슘 대비 위장 부담(설사 등)을 최소화합니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량 및 타이밍:</span> 취침 전 200mg 섭취로 신경 안정, 근육 이완, 숙면 유도 및 레이스 후반 근육 경련 예방에 도움을 줍니다.</li>
-                              </ul>
-                            </div>
-
-                            <div className="bg-sky-50/40 rounded-xl p-4 border border-sky-100">
-                              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                                <h4 className="text-sm font-bold text-slate-900">⑨ 쿄와/아지푸어 L-글루타민 (가루형)</h4>
-                                <span className="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-md whitespace-nowrap">훈련 직후 5~10g</span>
-                              </div>
-                              <ul className="space-y-2 text-xs text-slate-600">
-                                <li><span className="font-bold text-slate-700">효과:</span> 고강도·장거리 훈련 직후 일시적으로 면역력이 떨어지는 &apos;열린 창문(Open Window)&apos; 구간을 방어하고 장 점막을 보호합니다.</li>
-                                <li><span className="font-bold text-slate-700">적정 용량 및 타이밍:</span> 고강도·장거리 훈련 직후 5g(극심한 체력 소모 시 최대 10g)을 물이나 단백질 쉐이크에 타서 섭취합니다.</li>
-                              </ul>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* 보충제 제형 선택 가이드 */}
-                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                    <button 
-                      onClick={() => toggleSupplement('form')}
-                      className="w-full p-5 flex items-center justify-between text-left focus:outline-none hover:bg-slate-50 transition-colors"
-                    >
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800">
-                        <Info size={16} className="text-indigo-500" />
-                        보충제 제형 선택 가이드
-                      </h3>
-                      {expandedSupplements.includes('form') ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
-                    </button>
-                    
-                    <AnimatePresence>
-                      {expandedSupplements.includes('form') && (
-                        <motion.div 
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-5 border-t border-slate-50 pt-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <div className="bg-indigo-50/50 rounded-xl p-4 border border-indigo-100">
-                                <h4 className="text-xs font-bold text-indigo-900 mb-2 flex items-center gap-1"><Droplet size={14} /> 가루형(Powder) 추천</h4>
-                                <p className="text-xs text-indigo-700 mb-2 font-medium">BCAA(또는 EAA), 유청 단백질, 크레아틴, 베타알라닌</p>
-                                <p className="text-[11px] text-slate-600 leading-relaxed">체내 흡수가 가장 빠르고, 운동 중 수분 보충을 위해 물통에 타서 마시기 좋습니다. 단백질과 크레아틴은 섭취 용량(10~30g)이 커서 알약으로 먹기에는 무리가 있습니다.</p>
-                              </div>
-                              
-                              <div className="bg-purple-50/50 rounded-xl p-4 border border-purple-100">
-                                <h4 className="text-xs font-bold text-purple-900 mb-2 flex items-center gap-1"><Pill size={14} /> 알약/캡슐형(Pill/Capsule) 추천</h4>
-                                <p className="text-xs text-purple-700 mb-2 font-medium">아르기닌(시트룰린), 전해질, 오메가3/항염증 영양제</p>
-                                <p className="text-[11px] text-slate-600 leading-relaxed">아르기닌은 가루로 먹을 경우 특유의 비린 맛이 강해 알약 형태가 섭취하기 훨씬 편합니다. 전해질이나 보조 영양제는 휴대성과 정확한 용량 조절을 위해 캡슐형이 유리합니다.</p>
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-
-                  {/* 상황별 보충제 스택 추천 */}
-                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                    <button 
-                      onClick={() => toggleSupplement('stack')}
-                      className="w-full p-5 flex items-center justify-between text-left focus:outline-none hover:bg-slate-50 transition-colors"
-                    >
-                      <h3 className="text-sm font-bold flex items-center gap-2 text-slate-800">
-                        <Flame size={16} className="text-orange-500" />
-                        상황별 보충제 스택 추천
-                      </h3>
-                      {expandedSupplements.includes('stack') ? <ChevronUp size={18} className="text-slate-400" /> : <ChevronDown size={18} className="text-slate-400" />}
-                    </button>
-                    
-                    <AnimatePresence>
-                      {expandedSupplements.includes('stack') && (
-                        <motion.div 
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: 'auto', opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.3, ease: "easeInOut" }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-5 space-y-4 border-t border-slate-50 pt-4">
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-1 flex items-center gap-2">
-                                <Bike size={16} className="text-green-600" />
-                                스택 1. 복합 지구력 훈련일 (사이클/러닝)
-                              </h4>
-                              <p className="text-[11px] text-slate-500 mb-3">장시간 에너지를 태우고 관절의 타격을 방어하는 데 집중하는 스택입니다.</p>
-                              
-                              <div className="space-y-3">
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 30분 전</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">아르기닌(알약) + 베타알라닌(가루)</p>
-                                  <p className="text-[11px] text-slate-600">혈관을 확장해 산소 공급을 늘리고, 젖산 생성을 늦춰 초반부터 쾌적한 페이스를 만들어줍니다. 베타알라닌은 소량의 물에 타서 드시면 됩니다.</p>
-                                </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 중</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">BCAA(가루) + 스포츠 음료 분말</p>
-                                  <p className="text-[11px] text-slate-600">사이클 훈련 시 FTP {metrics.ftp}W 수준의 파워를 장시간 꾸준히 밀어주거나, 강도 높은 러닝을 이어갈 때 물통에 타서 수시로 마십니다. 근육 분해를 막고 에너지를 지속적으로 공급합니다.</p>
-                                </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 직후</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">유청 단백질(가루) + 오메가3(알약) 또는 타트체리</p>
-                                  <p className="text-[11px] text-slate-600">단백질로 근육을 즉각 회복시킵니다. 특히 10km 이상 러닝을 한 뒤 장경인대(IT Band)나 무릎 바깥쪽 주변으로 뻐근함이 올라오기 쉬우므로, 체내 염증 수치를 낮춰주는 고함량 오메가3나 타트체리 농축 캡슐을 단백질과 함께 섭취해 관절과 인대의 빠른 회복을 돕는 것이 좋습니다.</p>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-                              <h4 className="text-sm font-bold text-slate-900 mb-1 flex items-center gap-2">
-                                <Dumbbell size={16} className="text-blue-600" />
-                                스택 2. 근력 및 고강도 인터벌 훈련일
-                              </h4>
-                              <p className="text-[11px] text-slate-500 mb-3">폭발적인 힘(파워)을 내고 근육을 합성하는 데 집중하는 스택입니다.</p>
-                              
-                              <div className="space-y-3">
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 30분 전</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">아르기닌(알약) + 크레아틴(가루)</p>
-                                  <p className="text-[11px] text-slate-600">강한 펌핑감을 끌어내고, 근육 내 ATP(에너지)를 꽉 채워 평소보다 더 무거운 무게를 들거나 더 강한 스프린트를 칠 수 있게 만듭니다. 크레아틴 3~5g을 아르기닌 알약을 삼킬 때 물에 타서 함께 드세요.</p>
-                                </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 중</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">맹물 또는 연하게 타 놓은 BCAA(가루)</p>
-                                  <p className="text-[11px] text-slate-600">웨이트 트레이닝 중에는 굳이 스포츠 음료(탄수화물)까지 필요하지 않습니다. 갈증 해소 위주로 수분을 섭취합니다.</p>
-                                </div>
-                                <div className="bg-white p-3 rounded-lg border border-slate-100">
-                                  <span className="text-[10px] font-bold text-indigo-600 uppercase mb-1 block">운동 직후</span>
-                                  <p className="text-xs font-bold text-slate-800 mb-1">유청 단백질(가루) + (필요시 크레아틴)</p>
-                                  <p className="text-[11px] text-slate-600">찢어진 근섬유에 빠르게 단백질을 꽂아줍니다. 운동 전에 크레아틴을 깜빡했다면 이때 단백질 쉐이크에 같이 섞어 마셔도 흡수율이 아주 좋습니다.</p>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-              </div>
+              <Suspense fallback={<TabFallback />}>
+                <SupplementsGuideSection ftp={metrics.ftp} />
+              </Suspense>
             )}
           </section>
         ) : activeMainTab === 'pace' ? (
-          <div className="space-y-6">
-            <PaceCalculator />
-            <PaceConversionCards />
-          </div>
+          <Suspense fallback={<TabFallback />}>
+            <div className="space-y-6">
+              <PaceCalculator />
+              <PaceConversionCards />
+            </div>
+          </Suspense>
         ) : null}
           </div>
         </div>
@@ -2182,7 +2165,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (Visible below md) */}
       <nav
         aria-label="모바일 하단 내비게이션"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-safe"
       >
         <div className="grid grid-cols-5 max-w-lg mx-auto px-1 py-1.5">
           {(
@@ -2220,9 +2203,24 @@ export default function App() {
       </nav>
 
       {/* JSON Backup & Restore Modal */}
-      <BackupRestoreModal
-        isOpen={isBackupModalOpen}
-        onClose={() => setIsBackupModalOpen(false)}
+      {isBackupModalOpen && (
+        <Suspense fallback={null}>
+          <BackupRestoreModal
+            isOpen={isBackupModalOpen}
+            onClose={() => setIsBackupModalOpen(false)}
+            pwaInstall={pwaInstall}
+          />
+        </Suspense>
+      )}
+
+      {/* PWA Install Banner & Guide Modal */}
+      <PWAInstallBanner
+        pwaInstall={pwaInstall}
+        onOpenGuide={() => setIsInstallGuideOpen(true)}
+      />
+      <PWAInstallModal
+        isOpen={isInstallGuideOpen}
+        onClose={() => setIsInstallGuideOpen(false)}
         pwaInstall={pwaInstall}
       />
 

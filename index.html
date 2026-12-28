@@ -2,7 +2,7 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>철인3종 매니저</title>
     <meta name="description" content="철인 3종 경기 훈련 스케줄 및 영양 섭취 가이드 관리 앱" />
     <meta property="og:title" content="철인3종 매니저" />
@@ -15,6 +15,36 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <script>
+      // Apply saved or system dark mode before first paint to prevent flash
+      (function() {
+        try {
+          var pref = localStorage.getItem('tri-theme-preference');
+          var isDark = pref === 'dark' || (!pref || pref === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : false);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#0f172a');
+          }
+        } catch (e) {}
+      })();
+
+      // Capture PWA install prompt early before React mounts so it is never missed
+      (function() {
+        window.__deferredPWAInstallPrompt = null;
+        window.__pwaInstalled = false;
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.__deferredPWAInstallPrompt = e;
+          window.dispatchEvent(new CustomEvent('pwa-install-available'));
+        });
+        window.addEventListener('appinstalled', function() {
+          window.__deferredPWAInstallPrompt = null;
+          window.__pwaInstalled = true;
+          window.dispatchEvent(new CustomEvent('pwa-installed'));
+        });
+      })();
+
       // Prevent some libraries from trying to overwrite fetch which is read-only in this environment
       (function() {
         const originalFetch = window.fetch;

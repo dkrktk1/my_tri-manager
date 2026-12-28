@@ -694,7 +694,7 @@ export const BodyGoalCalculator: React.FC<BodyGoalCalculatorProps> = ({
                     </span>
                   </div>
                   <span className="text-[10px] font-semibold text-indigo-600 whitespace-nowrap">
-                    하단 8종 스케줄 배분표와 실시간 자동 연동
+                    하단 9종 스케줄 배분표와 실시간 자동 연동
                   </span>
                 </div>
               </div>

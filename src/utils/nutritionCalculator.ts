@@ -8,6 +8,7 @@ export type SchedulePresetId =
   | 'weekday-run-weight'
   | 'weekday-swim-only'
   | 'weekday-run-only'
+  | 'weekday-weight-only'
   | 'sat-swim-2h'
   | 'sun-lsd-20k'
   | 'full-rest';
@@ -370,6 +371,61 @@ export const SCHEDULE_PRESETS: SchedulePreset[] = [
         carbs: 80,
         protein: 40,
         fat: 15,
+      },
+    ],
+  },
+  {
+    id: 'weekday-weight-only',
+    shortLabel: '평일 웨이트만',
+    fullLabel: '평일 퇴근 후 하체 웨이트 & 코어',
+    eee: 350,
+    strategy:
+      '유산소 없이 근력 훈련만 진행하는 날입니다. 운동 1시간 전 탄수화물로 중량 수행력을 확보하고, 직후 단백질과 복합 탄수화물로 근합성을 극대화하세요.',
+    slots: [
+      {
+        id: 'breakfast',
+        time: '08:00',
+        name: '아침',
+        guide: '고구마 180g + 달걀 3개 + 유청 0.5스쿱',
+        carbs: 55,
+        protein: 30,
+        fat: 15,
+      },
+      {
+        id: 'lunch',
+        time: '13:00',
+        name: '점심 (구내식당)',
+        guide: '육회 비빔밥 또는 한식 뷔페 (단백질 반찬 위주)',
+        carbs: 90,
+        protein: 40,
+        fat: 20,
+      },
+      {
+        id: 'pre-weight',
+        time: '17:15',
+        name: '오후 간식 (웨이트 1h 전)',
+        guide: '바나나 1개 + 고구마 120g + 유청 1스쿱',
+        carbs: 55,
+        protein: 25,
+        fat: 5,
+      },
+      {
+        id: 'dinner',
+        time: '20:00',
+        name: '저녁 (웨이트 직후)',
+        guide: '밥 2/3공기 + 닭가슴살·살코기 200g + 채소',
+        carbs: 75,
+        protein: 45,
+        fat: 15,
+      },
+      {
+        id: 'before-bed',
+        time: '22:30',
+        name: '취침 전 (선택)',
+        guide: '그릭요거트 또는 카제인/두유 (근회복 보조)',
+        carbs: 10,
+        protein: 15,
+        fat: 5,
       },
     ],
   },

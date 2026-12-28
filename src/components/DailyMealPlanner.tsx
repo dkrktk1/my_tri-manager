@@ -249,7 +249,7 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                 <div className="flex items-center gap-1.5">
                   <Calendar size={14} className="text-indigo-600 shrink-0" />
                   <span className="text-xs font-extrabold text-slate-800">
-                    주간 훈련 스케줄 프리셋 (8종)
+                    주간 훈련 스케줄 프리셋 ({SCHEDULE_PRESETS.length}종)
                   </span>
                 </div>
                 <button
@@ -262,8 +262,8 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                 </button>
               </div>
 
-              {/* Compact 2-row Grid on Desktop / 2-col on Mobile with Live Dynamic Kcal */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {/* Compact 3x3 Grid on Desktop / 2-col on Mobile with Live Dynamic Kcal */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {SCHEDULE_PRESETS.map((preset) => {
                   const isActive = preset.id === presetId;
                   const dynamicPresetKcal = calculateUnifiedNutrition(
@@ -878,13 +878,13 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                             aria-checked={isDone}
                             aria-label={`${slot.name} 섭취 완료 체크`}
                             onClick={() => onToggleSlotComplete(slot.id)}
-                            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all ${
+                            className={`mt-0.5 w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 transition-all ${
                               isDone
                                 ? 'bg-emerald-500 border-emerald-500 text-white shadow-2xs'
                                 : 'bg-white border-slate-300 active:border-indigo-500 text-transparent'
                             }`}
                           >
-                            <Check size={12} strokeWidth={3} />
+                            <Check size={15} strokeWidth={3} />
                           </button>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -932,25 +932,25 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                         </div>
                       </div>
 
-                      {/* 3 Macro Stepper Inputs */}
+                      {/* 3 Macro Stepper Inputs (Enlarged touch targets for mobile) */}
                       <div
-                        className={`grid grid-cols-3 gap-2 ${
+                        className={`grid grid-cols-1 sm:grid-cols-3 gap-2 ${
                           isDone ? 'opacity-65' : ''
                         }`}
                       >
                         {/* Carbs */}
-                        <div className="bg-white rounded-lg p-1.5 border border-indigo-100/80 space-y-1">
-                          <div className="text-[10px] font-bold text-indigo-700 text-center whitespace-nowrap">
+                        <div className="bg-white rounded-xl p-2 border border-indigo-100/80 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-indigo-700 whitespace-nowrap pl-1">
                             탄수화물(g)
-                          </div>
-                          <div className="flex items-center justify-between gap-0.5">
+                          </span>
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'carbs', -5)}
                               aria-label={`${slot.name} 탄수화물 5g 감소`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-indigo-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-indigo-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Minus size={11} />
+                              <Minus size={14} />
                             </button>
                             <NumericInput
                               value={slot.carbs}
@@ -959,32 +959,32 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                               }
                               max={1000}
                               ariaLabel={`${slot.name} 탄수화물(g)`}
-                              className="w-full min-w-0 h-6 text-center font-mono font-bold text-xs text-slate-900 focus:outline-none focus:text-indigo-700"
+                              className="w-14 h-9 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:text-indigo-700"
                             />
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'carbs', 5)}
                               aria-label={`${slot.name} 탄수화물 5g 증가`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-indigo-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-indigo-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Plus size={11} />
+                              <Plus size={14} />
                             </button>
                           </div>
                         </div>
 
                         {/* Protein */}
-                        <div className="bg-white rounded-lg p-1.5 border border-orange-100/80 space-y-1">
-                          <div className="text-[10px] font-bold text-orange-700 text-center whitespace-nowrap">
+                        <div className="bg-white rounded-xl p-2 border border-orange-100/80 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-orange-700 whitespace-nowrap pl-1">
                             단백질(g)
-                          </div>
-                          <div className="flex items-center justify-between gap-0.5">
+                          </span>
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'protein', -5)}
                               aria-label={`${slot.name} 단백질 5g 감소`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-orange-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-orange-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Minus size={11} />
+                              <Minus size={14} />
                             </button>
                             <NumericInput
                               value={slot.protein}
@@ -993,32 +993,32 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                               }
                               max={500}
                               ariaLabel={`${slot.name} 단백질(g)`}
-                              className="w-full min-w-0 h-6 text-center font-mono font-bold text-xs text-slate-900 focus:outline-none focus:text-orange-700"
+                              className="w-14 h-9 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:text-orange-700"
                             />
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'protein', 5)}
                               aria-label={`${slot.name} 단백질 5g 증가`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-orange-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-orange-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Plus size={11} />
+                              <Plus size={14} />
                             </button>
                           </div>
                         </div>
 
                         {/* Fat */}
-                        <div className="bg-white rounded-lg p-1.5 border border-emerald-100/80 space-y-1">
-                          <div className="text-[10px] font-bold text-emerald-700 text-center whitespace-nowrap">
+                        <div className="bg-white rounded-xl p-2 border border-emerald-100/80 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-emerald-700 whitespace-nowrap pl-1">
                             지방(g)
-                          </div>
-                          <div className="flex items-center justify-between gap-0.5">
+                          </span>
+                          <div className="flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'fat', -2)}
                               aria-label={`${slot.name} 지방 2g 감소`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-emerald-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Minus size={11} />
+                              <Minus size={14} />
                             </button>
                             <NumericInput
                               value={slot.fat}
@@ -1027,15 +1027,15 @@ export const DailyMealPlanner: React.FC<DailyMealPlannerProps> = ({
                               }
                               max={300}
                               ariaLabel={`${slot.name} 지방(g)`}
-                              className="w-full min-w-0 h-6 text-center font-mono font-bold text-xs text-slate-900 focus:outline-none focus:text-emerald-700"
+                              className="w-14 h-9 text-center font-mono font-bold text-sm text-slate-900 focus:outline-none focus:text-emerald-700"
                             />
                             <button
                               type="button"
                               onClick={() => onSlotStep(slot.id, 'fat', 2)}
                               aria-label={`${slot.name} 지방 2g 증가`}
-                              className="w-5 h-6 rounded bg-slate-100 active:bg-emerald-100 text-slate-600 flex items-center justify-center shrink-0"
+                              className="w-9 h-9 rounded-lg bg-slate-100 active:bg-emerald-100 text-slate-600 flex items-center justify-center shrink-0"
                             >
-                              <Plus size={11} />
+                              <Plus size={14} />
                             </button>
                           </div>
                         </div>

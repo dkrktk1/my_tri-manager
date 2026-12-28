@@ -22,6 +22,15 @@ interface PersistedPlannerState {
   eee: number;
   slots: MealSlot[];
   completedSlotIds: string[];
+  completedDate: string;
+}
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 interface NutritionPlannerSectionProps {
@@ -105,10 +114,12 @@ function createCalculatedPlannerState(
     eee,
     slots,
     completedSlotIds: completedSlotIds.filter((id) => validSlotIds.has(id)),
+    completedDate: getTodayDateKey(),
   };
 }
 
 function loadSavedPlannerState(goalState: BodyGoalState): PersistedPlannerState {
+  const todayKey = getTodayDateKey();
   try {
     const raw = localStorage.getItem(PLANNER_STORAGE_KEY);
     if (!raw) {
@@ -129,13 +140,16 @@ function loadSavedPlannerState(goalState: BodyGoalState): PersistedPlannerState 
         ? Math.max(0, Math.round(parsed.eee))
         : preset.eee;
 
+    const isSameDay =
+      typeof parsed.completedDate === 'string' && parsed.completedDate === todayKey;
     const validSlotIds = new Set(preset.slots.map((s) => s.id));
-    const savedCompleted: string[] = Array.isArray(parsed.completedSlotIds)
-      ? parsed.completedSlotIds.filter(
-          (id: unknown): id is string =>
-            typeof id === 'string' && validSlotIds.has(id)
-        )
-      : [];
+    const savedCompleted: string[] =
+      isSameDay && Array.isArray(parsed.completedSlotIds)
+        ? parsed.completedSlotIds.filter(
+            (id: unknown): id is string =>
+              typeof id === 'string' && validSlotIds.has(id)
+          )
+        : [];
 
     if (
       !Array.isArray(parsed.slots) ||
@@ -180,6 +194,7 @@ function loadSavedPlannerState(goalState: BodyGoalState): PersistedPlannerState 
       eee,
       slots,
       completedSlotIds: savedCompleted,
+      completedDate: todayKey,
     };
   } catch {
     return createCalculatedPlannerState(goalState, DEFAULT_PRESET_ID);
@@ -335,13 +350,17 @@ export const NutritionPlannerSection: React.FC<
   };
 
   const handleToggleSlotComplete = (slotId: string) => {
+    const todayKey = getTodayDateKey();
     setPlannerState((prev) => {
-      const exists = prev.completedSlotIds.includes(slotId);
+      const currentIds =
+        prev.completedDate === todayKey ? prev.completedSlotIds : [];
+      const exists = currentIds.includes(slotId);
       return {
         ...prev,
+        completedDate: todayKey,
         completedSlotIds: exists
-          ? prev.completedSlotIds.filter((id) => id !== slotId)
-          : [...prev.completedSlotIds, slotId],
+          ? currentIds.filter((id) => id !== slotId)
+          : [...currentIds, slotId],
       };
     });
   };
@@ -349,6 +368,7 @@ export const NutritionPlannerSection: React.FC<
   const handleResetCompletedSlots = () => {
     setPlannerState((prev) => ({
       ...prev,
+      completedDate: getTodayDateKey(),
       completedSlotIds: [],
     }));
   };

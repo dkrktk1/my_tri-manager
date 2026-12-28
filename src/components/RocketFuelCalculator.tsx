@@ -72,10 +72,10 @@ export const RocketFuelCalculator: React.FC<RocketFuelCalculatorProps> = ({
     rawSodiumG = rawTotalSodium / 400;
   }
 
-  // Round values off at first decimal place to whole integer
+  // Round carbs to whole integer and keep 1 decimal place for sodium to avoid rounding small volumes (e.g. 0.45g) to 0g
   const carb1Amount = Math.round(rawCarb1);
   const carb2Amount = Math.round(rawCarb2);
-  const sodiumAmount = Math.round(rawSodiumG);
+  const sodiumAmount = (Math.round(rawSodiumG * 10) / 10).toFixed(1);
 
   return (
     <div className="bg-white text-slate-800 rounded-2xl p-5 shadow-sm border border-slate-100 space-y-5">

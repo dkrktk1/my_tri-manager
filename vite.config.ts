@@ -14,18 +14,16 @@ export default defineConfig(({mode}) => {
       VitePWA({
         registerType: 'autoUpdate',
         manifestFilename: 'manifest.json',
-        includeAssets: [
-          'icon.svg',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
         manifest: {
           id: './',
           name: '철인3종 매니저',
           short_name: '철인3종',
           description: '철인 3종 경기 훈련 스케줄, 맞춤 뉴트리션 및 페이스 관리 앱',
+          lang: 'ko',
+          dir: 'ltr',
+          orientation: 'portrait-primary',
+          categories: ['sports', 'fitness', 'health'],
+          prefer_related_applications: false,
           theme_color: '#4f46e5',
           background_color: '#f8fafc',
           display: 'standalone',
