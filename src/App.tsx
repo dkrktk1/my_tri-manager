@@ -1097,13 +1097,13 @@ export default function App() {
       {/* Header */}
       <header className="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <div className="flex justify-between items-center gap-2">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex justify-between items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="p-2 sm:p-2.5 bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white rounded-xl shadow-md shadow-indigo-100 shrink-0">
                 <Medal size={22} />
               </div>
               <div className="min-w-0">
-                <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+                <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2 flex-wrap">
                   <span className="whitespace-nowrap">철인3종 매니저</span>
                   {raceDDayLabel ? (
                     <span
@@ -1116,18 +1116,18 @@ export default function App() {
                       {raceDDayLabel}
                     </span>
                   ) : (
-                    <span className="hidden sm:inline-block text-[10px] bg-indigo-50 text-indigo-600 border border-indigo-200 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
+                    <span className="hidden xl:inline-block text-[10px] bg-indigo-50 text-indigo-600 border border-indigo-200 px-2.5 py-0.5 rounded-full font-bold whitespace-nowrap">
                       Triathlon Performance Dashboard
                     </span>
                   )}
                 </h1>
-                <p className="text-xs text-slate-500 hidden sm:block">체계적인 훈련 스케줄 · 맞춤 뉴트리션 · 페이스 및 음료 계산기</p>
+                <p className="text-xs text-slate-500 hidden sm:block truncate">체계적인 훈련 스케줄 · 맞춤 뉴트리션 · 페이스 및 음료 계산기</p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {/* Quick Summary Bar on Desktop */}
-              <div className="hidden md:flex items-center gap-3 text-xs">
+              {/* Quick Summary Bar on Desktop (lg and up; below lg is handled cleanly by the 1-line summary bar) */}
+              <div className="hidden lg:flex items-center gap-2.5 text-xs">
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl whitespace-nowrap">
                   <Target size={15} className="text-indigo-600 shrink-0" />
                   <span className="text-slate-500 font-medium">목표:</span>
