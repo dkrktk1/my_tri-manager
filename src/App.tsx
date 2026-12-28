@@ -1530,13 +1530,13 @@ export default function App() {
                       key={day}
                       className={`bg-white rounded-2xl border transition-all duration-200 overflow-hidden relative ${
                         isToday
-                          ? 'border-indigo-400 ring-2 ring-indigo-500/20 shadow-md'
+                          ? 'border-indigo-400/80 ring-1 ring-indigo-500/25 shadow-sm'
                           : isExpanded
-                          ? 'border-slate-300 shadow-md'
-                          : 'border-slate-100 shadow-sm'
+                          ? 'border-slate-300 shadow-sm'
+                          : 'border-slate-200/80 shadow-2xs'
                       }`}
                     >
-                      <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${dayLog.completed ? 'bg-emerald-500' : primaryTheme.bar}`}></div>
+                      <div className={`absolute left-0 top-0 bottom-0 w-1 ${dayLog.completed ? 'bg-emerald-500' : primaryTheme.bar}`}></div>
                       <div className="p-4 pl-5 flex items-center justify-between gap-2.5">
                         <button
                           type="button"
@@ -1563,7 +1563,7 @@ export default function App() {
                               {items.map((item, idx) => {
                                 const iconTheme = SPORT_THEME_CLASSES[item.type];
                                 return (
-                                  <div key={idx} className={`w-8 h-8 rounded-lg flex items-center justify-center ${iconTheme.iconBox} shadow-sm`}>
+                                  <div key={idx} className={`w-8 h-8 rounded-lg flex items-center justify-center ${iconTheme.iconBox}`}>
                                     <SportIcon type={item.type} size={16} />
                                   </div>
                                 );
@@ -1571,17 +1571,14 @@ export default function App() {
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`text-[10px] font-bold uppercase tracking-tighter whitespace-nowrap ${isToday ? 'text-indigo-600' : 'text-slate-400'}`}>
+                                <span className={`text-[11px] font-bold tracking-tight whitespace-nowrap ${isToday ? 'text-indigo-600' : 'text-slate-400'}`}>
                                   {day}
                                 </span>
                                 {isToday && (
-                                  <span className="text-[10px] font-black bg-indigo-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">
+                                  <span className="text-[10px] font-extrabold bg-indigo-600 text-white px-1.5 py-0.5 rounded whitespace-nowrap">
                                     오늘
                                   </span>
                                 )}
-                                <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded whitespace-nowrap">
-                                  {matchedPreset.shortLabel}
-                                </span>
                                 {dayLog.completed && (
                                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded whitespace-nowrap">
                                     완료
@@ -1607,7 +1604,7 @@ export default function App() {
                           onClick={() => handleJumpToNutritionPreset(matchedPresetId)}
                           className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-100 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
                         >
-                          오늘의 영양 프리셋 보기
+                          영양 프리셋
                           <ArrowRight size={12} />
                         </button>
                       </div>
@@ -1618,20 +1615,20 @@ export default function App() {
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: 'auto', opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            className="px-4 pl-5 pb-4 border-t border-slate-50"
+                            className="px-4 pl-5 pb-4 border-t border-slate-100"
                           >
                            {/* Actual Distance Logging Bar (syncs live with Weekly Mileage Progress) */}
-                           <div className="mt-3 p-3 rounded-xl bg-slate-50/90 border border-slate-100 space-y-2">
+                           <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                              <div className="flex items-center justify-between gap-2">
-                               <span className="text-[11px] font-extrabold text-slate-700">
-                                 이번 주 실제 운동 기록 (km)
+                               <span className="text-[11px] font-bold text-slate-700">
+                                 실제 운동 거리 기록 (km)
                                </span>
                                <span className="text-[10px] text-slate-400">
-                                 입력 시 주간 마일리지 자동 집계
+                                 주간 마일리지 자동 집계
                                </span>
                              </div>
                              <div className="grid grid-cols-3 gap-2">
-                               <label className="flex items-center justify-between gap-1 bg-white border border-blue-100 rounded-lg px-2 py-1.5 text-[11px]">
+                               <label className="flex items-center justify-between gap-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
                                  <span className="font-bold text-blue-600 shrink-0">수영</span>
                                  <input
                                    type="number"
@@ -1642,10 +1639,10 @@ export default function App() {
                                    value={dayLog.swimKm || ''}
                                    placeholder="0"
                                    onChange={(e) => updateDayDistance(day, 'swimKm', e.target.value)}
-                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                   className="w-11 text-right font-mono font-bold text-slate-800 bg-transparent outline-none"
                                  />
                                </label>
-                               <label className="flex items-center justify-between gap-1 bg-white border border-green-100 rounded-lg px-2 py-1.5 text-[11px]">
+                               <label className="flex items-center justify-between gap-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
                                  <span className="font-bold text-green-600 shrink-0">사이클</span>
                                  <input
                                    type="number"
@@ -1656,10 +1653,10 @@ export default function App() {
                                    value={dayLog.cycleKm || ''}
                                    placeholder="0"
                                    onChange={(e) => updateDayDistance(day, 'cycleKm', e.target.value)}
-                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                   className="w-11 text-right font-mono font-bold text-slate-800 bg-transparent outline-none"
                                  />
                                </label>
-                               <label className="flex items-center justify-between gap-1 bg-white border border-red-100 rounded-lg px-2 py-1.5 text-[11px]">
+                               <label className="flex items-center justify-between gap-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px]">
                                  <span className="font-bold text-red-600 shrink-0">러닝</span>
                                  <input
                                    type="number"
@@ -1670,7 +1667,7 @@ export default function App() {
                                    value={dayLog.runKm || ''}
                                    placeholder="0"
                                    onChange={(e) => updateDayDistance(day, 'runKm', e.target.value)}
-                                   className="w-12 text-right font-mono font-bold text-slate-800 outline-none"
+                                   className="w-11 text-right font-mono font-bold text-slate-800 bg-transparent outline-none"
                                  />
                                </label>
                              </div>

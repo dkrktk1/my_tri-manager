@@ -3,7 +3,7 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  
+
   --color-swim: #3b82f6;
   --color-cycle: #22c55e;
   --color-run: #ef4444;
@@ -22,101 +22,137 @@
   }
 }
 
-/* Global Dark Mode Surface & Contrast Harmonization */
-.dark .bg-white,
-.dark .bg-white\/95,
-.dark .bg-white\/90,
-.dark .bg-white\/80 {
-  background-color: #111827 !important;
+/* ==========================================================================
+   Dark Mode Design System — Clear 4-Tier Elevation & High-Contrast Palette
+   Level 0 (Canvas):  #0b1120
+   Level 1 (Cards):   #131c2e
+   Level 2 (Panels):  #1b273d
+   Level 3 (Control): #22314a
+   ========================================================================== */
+
+/* Level 0: Page Canvas */
+.dark .bg-slate-100\/70 {
+  background-color: #0b1120 !important;
 }
 
-.dark .bg-slate-100\/70,
-.dark .bg-slate-50,
-.dark .bg-slate-50\/80,
-.dark .bg-slate-50\/70,
-.dark .bg-slate-50\/60,
-.dark .bg-slate-50\/50 {
-  background-color: #0f172a !important;
+/* Level 1: Primary Cards, Header, Bottom Nav, Modals */
+.dark [class*="bg-white"] {
+  background-color: #131c2e !important;
 }
 
-.dark .bg-slate-100,
-.dark .bg-slate-100\/80,
-.dark .bg-slate-200\/60 {
-  background-color: #1e293b !important;
+/* Level 2: Inset Panels, Sub-cards, Table Headers, Muted Containers */
+.dark [class*="bg-slate-50"],
+.dark [class*="bg-slate-100"]:not(.bg-slate-100\/70),
+.dark [class*="bg-slate-200"] {
+  background-color: #1b273d !important;
 }
 
-.dark .bg-indigo-50,
-.dark .bg-indigo-50\/80,
-.dark .bg-indigo-50\/70,
-.dark .bg-indigo-50\/50,
-.dark .bg-indigo-50\/40,
-.dark .bg-blue-50,
-.dark .bg-blue-50\/40,
-.dark .bg-blue-50\/50,
-.dark .bg-cyan-50\/50,
-.dark .bg-amber-50,
-.dark .bg-amber-50\/50,
-.dark .bg-orange-50,
-.dark .bg-orange-50\/80,
-.dark .bg-orange-50\/50,
-.dark .bg-orange-50\/30,
-.dark .bg-emerald-50,
-.dark .bg-emerald-50\/80,
-.dark .bg-emerald-50\/50,
-.dark .bg-emerald-50\/40,
-.dark .bg-green-50,
-.dark .bg-green-50\/40,
-.dark .bg-red-50,
-.dark .bg-red-50\/40,
-.dark .bg-rose-50,
-.dark .bg-rose-50\/80,
-.dark .bg-purple-50,
-.dark .bg-purple-50\/50,
-.dark .bg-purple-50\/40,
-.dark .bg-sky-50\/40 {
-  background-color: rgba(30, 41, 59, 0.72) !important;
+/* Level 2: Soft Tinted Semantic Surfaces (Calm, non-distracting tints) */
+.dark [class*="bg-indigo-50"],
+.dark [class*="bg-indigo-100"] {
+  background-color: rgba(99, 102, 241, 0.14) !important;
 }
 
+.dark [class*="bg-blue-50"],
+.dark [class*="bg-blue-100"],
+.dark [class*="bg-sky-50"],
+.dark [class*="bg-sky-100"],
+.dark [class*="bg-cyan-50"] {
+  background-color: rgba(56, 189, 248, 0.13) !important;
+}
+
+.dark [class*="bg-green-50"],
+.dark [class*="bg-emerald-50"],
+.dark [class*="bg-emerald-100"] {
+  background-color: rgba(52, 211, 153, 0.13) !important;
+}
+
+.dark [class*="bg-amber-50"],
+.dark [class*="bg-amber-100"],
+.dark [class*="bg-orange-50"],
+.dark [class*="bg-orange-100"] {
+  background-color: rgba(251, 146, 60, 0.14) !important;
+}
+
+.dark [class*="bg-red-50"],
+.dark [class*="bg-red-100"],
+.dark [class*="bg-rose-50"] {
+  background-color: rgba(248, 113, 113, 0.14) !important;
+}
+
+.dark [class*="bg-purple-50"] {
+  background-color: rgba(192, 132, 252, 0.14) !important;
+}
+
+/* Subtle Gradient Cards in Dark Mode */
 .dark .bg-gradient-to-br {
-  background-image: linear-gradient(to bottom right, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95)) !important;
+  background-image: linear-gradient(
+    to bottom right,
+    #172238,
+    #131c2e
+  ) !important;
 }
 
-.dark .border-slate-100,
-.dark .border-slate-200,
-.dark .border-slate-200\/80,
-.dark .border-slate-200\/90,
-.dark .border-slate-200\/70,
-.dark .border-slate-300,
-.dark .border-slate-50 {
-  border-color: #1e293b !important;
+/* Clean, Visible Borders (Never invisible or overly harsh) */
+.dark [class*="border-slate-50"],
+.dark [class*="border-slate-100"],
+.dark [class*="border-slate-200"] {
+  border-color: #26354d !important;
 }
 
-.dark .border-indigo-100,
-.dark .border-indigo-200,
-.dark .border-indigo-200\/90,
-.dark .border-blue-100,
-.dark .border-cyan-100,
-.dark .border-amber-100,
-.dark .border-amber-200,
-.dark .border-orange-100,
-.dark .border-orange-200,
-.dark .border-emerald-100,
-.dark .border-emerald-200,
-.dark .border-purple-100,
-.dark .border-rose-100,
-.dark .border-rose-200,
-.dark .border-sky-100 {
-  border-color: rgba(99, 102, 241, 0.25) !important;
+.dark [class*="border-slate-300"] {
+  border-color: #3b4f6e !important;
+}
+
+.dark [class*="border-indigo-100"],
+.dark [class*="border-indigo-200"],
+.dark [class*="border-indigo-300"] {
+  border-color: rgba(129, 140, 248, 0.32) !important;
+}
+
+.dark [class*="border-blue-100"],
+.dark [class*="border-blue-200"],
+.dark [class*="border-cyan-100"],
+.dark [class*="border-cyan-200"],
+.dark [class*="border-sky-100"] {
+  border-color: rgba(96, 165, 250, 0.28) !important;
+}
+
+.dark [class*="border-green-100"],
+.dark [class*="border-emerald-100"],
+.dark [class*="border-emerald-200"] {
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+
+.dark [class*="border-amber-100"],
+.dark [class*="border-amber-200"],
+.dark [class*="border-orange-100"],
+.dark [class*="border-orange-200"],
+.dark [class*="border-orange-300"] {
+  border-color: rgba(251, 146, 60, 0.3) !important;
+}
+
+.dark [class*="border-red-100"],
+.dark [class*="border-red-200"],
+.dark [class*="border-rose-100"],
+.dark [class*="border-rose-200"] {
+  border-color: rgba(248, 113, 113, 0.3) !important;
+}
+
+.dark [class*="border-purple-100"],
+.dark [class*="border-purple-200"] {
+  border-color: rgba(192, 132, 252, 0.28) !important;
 }
 
 .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #1e293b !important;
+  border-color: #243249 !important;
 }
 
+/* High-Contrast Typography Hierarchy */
 .dark .text-slate-900,
 .dark .text-slate-800,
-.dark .text-indigo-900,
 .dark .text-indigo-950,
+.dark .text-indigo-900,
 .dark .text-amber-900,
 .dark .text-orange-950,
 .dark .text-orange-900,
@@ -126,7 +162,7 @@
 .dark .text-purple-950,
 .dark .text-purple-900,
 .dark .text-red-900 {
-  color: #f1f5f9 !important;
+  color: #f8fafc !important;
 }
 
 .dark .text-slate-700,
@@ -139,44 +175,102 @@
   color: #94a3b8 !important;
 }
 
+/* Soft, Crisp Semantic Accent Text (WCAG AA+ on #131c2e & #1b273d) */
+.dark .text-indigo-800,
 .dark .text-indigo-700,
-.dark .text-indigo-600 {
-  color: #818cf8 !important;
+.dark .text-indigo-700\/80,
+.dark .text-indigo-600,
+.dark .text-indigo-500 {
+  color: #a5b4fc !important;
 }
 
+.dark .text-blue-700,
+.dark .text-blue-600,
+.dark .text-blue-500,
+.dark .text-sky-800 {
+  color: #60a5fa !important;
+}
+
+.dark .text-cyan-700,
+.dark .text-cyan-600 {
+  color: #22d3ee !important;
+}
+
+.dark .text-green-600,
+.dark .text-green-500,
+.dark .text-emerald-800,
+.dark .text-emerald-700,
+.dark .text-emerald-600,
+.dark .text-teal-600 {
+  color: #4ade80 !important;
+}
+
+.dark .text-amber-800,
+.dark .text-amber-700,
+.dark .text-amber-600,
+.dark .text-orange-800,
 .dark .text-orange-700,
 .dark .text-orange-600,
-.dark .text-amber-700,
-.dark .text-amber-800 {
+.dark .text-orange-500 {
   color: #fbbf24 !important;
 }
 
-.dark .text-emerald-700,
-.dark .text-emerald-800 {
-  color: #34d399 !important;
-}
-
-.dark .text-rose-700,
-.dark .text-rose-800,
 .dark .text-red-800,
-.dark .text-red-700 {
-  color: #fb7185 !important;
+.dark .text-red-700,
+.dark .text-red-600,
+.dark .text-red-500,
+.dark .text-rose-800,
+.dark .text-rose-700,
+.dark .text-rose-600,
+.dark .text-rose-500 {
+  color: #f87171 !important;
 }
 
-.dark .text-indigo-700.bg-indigo-600,
+.dark .text-purple-700,
+.dark .text-purple-600,
+.dark .text-purple-500 {
+  color: #c084fc !important;
+}
+
+/* Solid Primary / Semantic Buttons Keep Pure White Text */
 .dark .bg-indigo-600,
-.dark .bg-indigo-600 * {
+.dark .bg-indigo-600 *,
+.dark .bg-blue-600,
+.dark .bg-blue-600 *,
+.dark .bg-emerald-500,
+.dark .bg-emerald-500 *,
+.dark .bg-emerald-600,
+.dark .bg-emerald-600 *,
+.dark .bg-orange-500,
+.dark .bg-orange-500 *,
+.dark .bg-amber-600,
+.dark .bg-amber-600 *,
+.dark .bg-purple-600,
+.dark .bg-purple-600 *,
+.dark .bg-slate-800,
+.dark .bg-slate-800 * {
   color: #ffffff !important;
 }
 
-.dark input,
+/* Remove distracting bright light-colored halos in dark mode */
+.dark .shadow-indigo-100 {
+  box-shadow: none !important;
+}
+
+/* Form Inputs & Checkboxes in Dark Mode */
+.dark input:not([type="range"]),
 .dark select,
 .dark textarea {
-  color: #f8fafc;
+  color: #f8fafc !important;
 }
 
 .dark input::placeholder {
-  color: #64748b;
+  color: #64748b !important;
+}
+
+.dark [role="checkbox"]:not([aria-checked="true"]) {
+  background-color: #22314a !important;
+  border-color: #475569 !important;
 }
 
 @layer components {
@@ -199,5 +293,3 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
-
-
